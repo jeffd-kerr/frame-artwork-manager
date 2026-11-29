@@ -46,6 +46,26 @@ _cache = {"ts": 0, "snap": None, "live": False}
 CACHE_TTL = 45
 _refreshing = {"on": False}
 
+def trim_log(path, max_bytes=256 * 1024, keep_lines=2000):
+    """Keep a log file in the data directory bounded: when it grows
+    past max_bytes, rewrite it with only the newest keep_lines lines.
+    Called at server startup for app.log and rotation.log (the
+    rotation script also trims rotation.log on every tick), so no
+    external log rotation is needed."""
+    try:
+        if os.path.getsize(path) <= max_bytes:
+            return
+        with open(path, errors="replace") as f:
+            lines = f.readlines()
+        if len(lines) > keep_lines:
+            lines = lines[-keep_lines:]
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            f.writelines(lines)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
 def load_json(path, default):
     try:
         with open(path) as f:
@@ -1184,6 +1204,8 @@ if __name__ == "__main__":
             % os.path.join(DATA_DIR, "config.json"))
     for d in (DATA_DIR, UPLOAD_DIR, THUMB_DIR, DISCOVER_DIR):
         os.makedirs(d, exist_ok=True)
+    trim_log(os.path.join(DATA_DIR, "app.log"))
+    trim_log(os.path.join(DATA_DIR, "rotation.log"))
     load_labels()
     threading.Thread(target=prime_thumbs, daemon=True).start()
     threading.Thread(target=backfill_hashes, daemon=True).start()

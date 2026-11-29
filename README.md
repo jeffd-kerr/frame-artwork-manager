@@ -189,6 +189,10 @@ only.
   Mode settings; if the app keeps losing the TV, check them. A long
   motion period (4 hours, for example) keeps the TV reachable
   without leaving it on around the clock.
+- **Logs trim themselves.** `rotation.log` is trimmed by the rotation
+  script on every tick and `app.log` by the server at startup: once a
+  log passes 256 KB it is rewritten with only its newest 2,000 lines.
+  No logrotate or manual cleanup is needed.
 - Full-resolution images **cannot be downloaded back off the TV** —
   only thumbnails. That is why the app keeps a framed local copy of
   everything uploaded through it (cards show whether a backup

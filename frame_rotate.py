@@ -31,6 +31,30 @@ def load_config():
 CFG = load_config()
 TOKEN = os.path.join(DATA_DIR, "tv_token.txt")
 ROT = os.path.join(DATA_DIR, "rotation.json")
+LOG = os.path.join(DATA_DIR, "rotation.log")
+LOG_MAX_BYTES = 256 * 1024
+LOG_KEEP_LINES = 2000
+
+def trim_log():
+    """Keep rotation.log bounded: when it grows past LOG_MAX_BYTES,
+    rewrite it with only the newest LOG_KEEP_LINES lines. Runs at the
+    start of every tick, so no external log rotation is needed. Safe
+    with the usual `>> rotation.log` cron redirection: the shell holds
+    the file open in append mode, and appends simply continue at the
+    (new) end after a rewrite."""
+    try:
+        if os.path.getsize(LOG) <= LOG_MAX_BYTES:
+            return
+        with open(LOG, errors="replace") as f:
+            lines = f.readlines()
+        if len(lines) > LOG_KEEP_LINES:
+            lines = lines[-LOG_KEEP_LINES:]
+        tmp = LOG + ".tmp"
+        with open(tmp, "w") as f:
+            f.writelines(lines)
+        os.replace(tmp, LOG)
+    except Exception:
+        pass
 
 def load_rotation():
     try:
@@ -109,6 +133,7 @@ async def tick(force=False):
         except Exception:
             pass
 
+trim_log()
 force = len(sys.argv) > 1 and sys.argv[1] == "force"
 try:
     result = asyncio.run(tick(force))
