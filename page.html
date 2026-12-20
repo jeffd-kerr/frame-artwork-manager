@@ -274,7 +274,7 @@
         </select>
         <span class="hint">Turns Art Mode off after this long with nobody detected.</span></div>
       <div class="setrow"><span class="k">TV's own slideshow</span>
-        <select id="setSlideshow">
+        <select id="setSlideshow" disabled>
           <option value="off">Off — this app rotates the art</option>
           <option value="1">Change every 1 minute</option>
           <option value="3">Change every 3 minutes</option>
@@ -283,7 +283,7 @@
           <option value="15">Change every 15 minutes</option>
           <option value="30">Change every 30 minutes</option>
         </select>
-        <span class="hint">The slideshow built into the TV, shuffling everything on it. Some Frame models refuse to change this from an app; if yours does, the app's rotation keeps working regardless.</span></div>
+        <span class="hint">The slideshow built into the TV, shuffling everything on it. Samsung's firmware refuses to change this from an app (error -7) on the Frame models this is used with, so the control is disabled and just shows the TV's current setting — change it with the TV remote in Art Mode. This app's own rotation (main page) is unaffected.</span></div>
     </div>
     <div class="discnote" id="tvSetNote">Changes apply to the TV as soon as you make them.</div>
   </section>
