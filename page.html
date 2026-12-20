@@ -1157,6 +1157,11 @@ async function loadTvSettings() {
     $("tvSetStatus").textContent = "Could not read them: " + e.message;
   }
 }
+function alreadySet(key, value, settings) {
+  const e = settingsMap(settings)[key];
+  if (!e || e.value === undefined || e.value === null) return false;
+  return String(e.value) === String(value);
+}
 async function applyTvSetting(key, value) {
   if (tvSetBusy) return; tvSetBusy = true;
   $("tvSetNote").textContent = "Applying…";
@@ -1165,10 +1170,24 @@ async function applyTvSetting(key, value) {
     const r = await api("/api/tvsettings", body);
     fillTvSettings(r.settings);
     const errs = r.errors || {};
-    $("tvSetNote").textContent = errs[key]
-        ? "The TV refused that change (" + errs[key]
-          + "). The values shown are what the TV reports now."
-        : "Saved to the TV.";
+    if (!errs[key]) {
+      $("tvSetNote").textContent = "Saved to the TV.";
+    } else if (alreadySet(key, value, r.settings)) {
+      // The TV refused the write (some Frame firmware refuses every
+      // slideshow write, error -7 included), but it already reports
+      // the value that was asked for — so there was nothing to change
+      // and this is not a failure.
+      $("tvSetNote").textContent =
+          (key === "slideshow_status" && String(value) === "off")
+          ? "Already off — the TV reports its own slideshow is off, "
+            + "so there was nothing to change."
+          : "Already set — the TV reports that value already, "
+            + "so there was nothing to change.";
+    } else {
+      $("tvSetNote").textContent = "The TV refused that change ("
+          + errs[key]
+          + "). The values shown are what the TV reports now.";
+    }
   } catch (e) {
     $("tvSetNote").textContent = "Could not apply: " + e.message;
   }
