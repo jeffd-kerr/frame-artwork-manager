@@ -1067,13 +1067,24 @@ class Handler(BaseHTTPRequestHandler):
                 ids = data.get("ids", [])
                 rot = load_json(ROT_PATH, {})
                 pool = rot.get("pool")
-                if not isinstance(pool, list) or len(ids) != len(pool) \
-                        or set(ids) != set(pool):
+                if not isinstance(pool, list):
+                    pool = []
+                # The page can only order the pieces it displays. The
+                # stored pool may also hold pieces the page never
+                # shows (one deleted from the TV but not yet pruned,
+                # or the briefing board) — validating against the raw
+                # pool made every reorder fail. Validate against the
+                # displayed set instead, and keep any hidden entries
+                # after the shown ones, in their old relative order.
+                shown = [i["id"] for i in build_state()["in"]]
+                if len(ids) != len(shown) or set(ids) != set(shown):
                     self._send(400, {"ok": False, "error":
                         "That order does not match the current slideshow. "
                         "Reload the page and try again."})
                     return
-                rot["pool"] = ids
+                shownset = set(shown)
+                rot["pool"] = list(ids) + [c for c in pool
+                                            if c not in shownset]
                 save_json(ROT_PATH, rot)
                 self._send(200, build_state())
             elif path == "/api/discover/save":
