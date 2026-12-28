@@ -724,6 +724,8 @@ def build_state():
         "current_id": snap["current_id"], "artmode": snap["artmode"],
         "enabled": bool(rot.get("enabled", False)),
         "interval_min": rot.get("interval_min", 10),
+        "active_hours": rot.get("active_hours")
+            if isinstance(rot.get("active_hours"), dict) else None,
         "mode": rot.get("mode", "shuffle"),
         "in": [item(c) for c in pool if c in liveset],
         "out": [item(c) for c in snap["uploads"]
@@ -1162,10 +1164,33 @@ class Handler(BaseHTTPRequestHandler):
                     rot["interval_min"] = v
                 if "enabled" in data:
                     rot["enabled"] = bool(data["enabled"])
+                if "active_hours" in data:
+                    ah = data["active_hours"]
+                    def _hhmm(x):
+                        if not isinstance(x, str):
+                            return None
+                        parts = x.strip().split(":")
+                        if len(parts) != 2:
+                            return None
+                        try:
+                            h, m = int(parts[0]), int(parts[1])
+                        except Exception:
+                            return None
+                        if not (0 <= h <= 23 and 0 <= m <= 59):
+                            return None
+                        return "%02d:%02d" % (h, m)
+                    start = _hhmm(ah.get("start")) if isinstance(ah, dict) else None
+                    end = _hhmm(ah.get("end")) if isinstance(ah, dict) else None
+                    if start is None or end is None:
+                        self._send(400, {"ok": False, "error":
+                            "Active hours must be times like 07:00 and 22:00."})
+                        return
+                    rot["active_hours"] = {"start": start, "end": end}
                 save_json(ROT_PATH, rot)
                 self._send(200, {"ok": True,
                                  "enabled": rot.get("enabled", False),
                                  "interval_min": rot.get("interval_min", 10),
+                                 "active_hours": rot.get("active_hours"),
                                  "mode": rot.get("mode", "shuffle")})
             else:
                 self._send(404, {"ok": False, "error": "not found"})

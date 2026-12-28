@@ -21,6 +21,8 @@
   .controls label { font-size: 13px; opacity: .85; }
   .controls input[type=number] { width: 58px; padding: 5px 6px; border-radius: 5px;
            border: 1px solid #555; background: #33302b; color: #f4f1ec; font-size: 14px; }
+  .controls input[type=time], .setrow input[type=time] { width: 96px; padding: 5px 6px; border-radius: 5px;
+           border: 1px solid #555; background: #33302b; color: #f4f1ec; font-size: 14px; }
   button { font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid #b9b2a6;
            background: #fffdf9; color: #23201c; cursor: pointer; }
   button:hover:not(:disabled) { background: #efe9dd; }
@@ -183,7 +185,7 @@
 <nav id="tabs">
   <button id="tabLibrary" class="active">Library</button>
   <button id="tabDiscover">Discover</button>
-  <button id="tabTv">TV settings</button>
+  <button id="tabTv">Settings</button>
 </nav>
 </div>
 <main>
@@ -238,7 +240,7 @@
   </section>
   <section class="zone" id="zoneTv" style="display:none">
     <div class="zonehead">
-      <h2>TV settings</h2><span class="count" id="tvSetStatus"></span>
+      <h2>Settings</h2><span class="count" id="tvSetStatus"></span>
     </div>
     <div id="tvSetBody">
       <div class="setrow"><span class="k">Brightness</span>
@@ -284,6 +286,12 @@
           <option value="30">Change every 30 minutes</option>
         </select>
         <span class="hint">Samsung doesn't let apps change the TV's built-in slideshow — use the TV remote in Art Mode instead. This just shows the TV's current setting. The app's own rotation, on the main page, is separate and still works.</span></div>
+      <div class="setrow"><span class="k">Active hours</span>
+        <input type="time" id="activeStart">
+        <span>to</span>
+        <input type="time" id="activeEnd">
+        <button id="applyActive">Apply</button>
+        <span class="hint">The slideshow rotates only during these hours. Outside them, the TV is left asleep.</span></div>
     </div>
     <div class="discnote" id="tvSetNote">Changes apply to the TV as soon as you make them.</div>
   </section>
@@ -396,6 +404,9 @@ function render() {
       ? "Rotation plays in this order — drag pieces to rearrange."
       : "Pieces play in random order — the arrangement here does not affect rotation.";
   if (document.activeElement !== $("interval")) $("interval").value = state.interval_min;
+  const ah = state.active_hours || {};
+  if (document.activeElement !== $("activeStart")) $("activeStart").value = ah.start || "";
+  if (document.activeElement !== $("activeEnd")) $("activeEnd").value = ah.end || "";
   // zones
   $("countIn").textContent = state.in.length + (state.in.length === 1 ? " piece" : " pieces");
   $("countOut").textContent = state.out.length + (state.out.length === 1 ? " piece" : " pieces");
@@ -636,6 +647,18 @@ $("applyInterval").addEventListener("click", async () => {
     state.interval_min = v; render();
     say("Slideshow will change every " + v + " minute" + (v === 1 ? "" : "s") + ".");
   } catch (e) { say("Could not set interval: " + e.message); }
+  busy = false; updateActions();
+});
+
+$("applyActive").addEventListener("click", async () => {
+  const s = $("activeStart").value, e = $("activeEnd").value;
+  if (!s || !e) { say("Set both a start and an end time for active hours."); return; }
+  if (busy) return; busy = true; updateActions();
+  try {
+    const r = await api("/api/settings", { active_hours: { start: s, end: e } });
+    state.active_hours = r.active_hours || { start: s, end: e }; render();
+    say("Rotation will run from " + s + " to " + e + " each day.");
+  } catch (err) { say("Could not set active hours: " + err.message); }
   busy = false; updateActions();
 });
 

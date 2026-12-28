@@ -102,6 +102,12 @@ Then set the rotation script to run every minute — pick one:
   `examples/frame-artwork-rotation.timer`.
 - **macOS launchd:** see `examples/com.frameartwork.rotation.plist`.
 
+Rotation can be limited to part of the day: in the web app's
+**Settings** tab, set **Active hours**. Outside that window the
+rotation tick leaves the TV alone, so it never wakes the panel
+overnight. The window is stored as `active_hours` in `rotation.json`
+and can also be edited there directly.
+
 To keep the web app itself running all the time, see
 `examples/frame-artwork.service` (systemd) or
 `examples/com.frameartwork.app.plist` (launchd). **On a Mac, use the

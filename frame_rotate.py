@@ -7,6 +7,12 @@ mode, or the next one in "ordered" mode. It only acts while the TV is
 in Art Mode, and it throttles itself to the configured interval, so
 calling it every minute is safe.
 
+An optional "active_hours" window in rotation.json, such as
+{"start": "07:00", "end": "22:00"}, limits rotation to those hours:
+outside the window the tick returns before contacting the TV, so the
+panel is never woken overnight. The window is set from the web app's
+Settings tab.
+
 Configuration matches frame_app.py: the data directory is
 $FRAME_DATA_DIR or ~/.frame-artwork, and config.json there holds the
 TV address (see config.example.json).
@@ -67,6 +73,27 @@ def save_rotation(rot):
     with open(ROT, "w") as f:
         json.dump(rot, f, indent=1)
 
+def within_active_hours(rot, now=None):
+    # The optional waking-hours window described in the module docstring.
+    # Missing or invalid config fails open to always-active.
+    cfg = rot.get("active_hours")
+    if not isinstance(cfg, dict):
+        return True
+    try:
+        sh, sm = (int(x) for x in str(cfg["start"]).split(":"))
+        eh, em = (int(x) for x in str(cfg["end"]).split(":"))
+    except Exception:
+        return True
+    now = now or datetime.now()
+    cur = now.hour * 60 + now.minute
+    start = sh * 60 + sm
+    end = eh * 60 + em
+    if start == end:
+        return True
+    if start < end:
+        return start <= cur < end
+    return cur >= start or cur < end
+
 async def tick(force=False):
     if not CFG["tv_host"]:
         return "not configured (set tv_host in config.json)"
@@ -74,6 +101,8 @@ async def tick(force=False):
     if not force:
         if not rot.get("enabled"):
             return "disabled"
+        if not within_active_hours(rot):
+            return "outside active hours"
         try:
             interval = max(1, min(60, int(rot.get("interval_min", 10))))
         except Exception:
@@ -137,7 +166,7 @@ trim_log()
 force = len(sys.argv) > 1 and sys.argv[1] == "force"
 try:
     result = asyncio.run(tick(force))
-    if result not in ("not due", "disabled"):
+    if result not in ("not due", "disabled", "outside active hours"):
         print(datetime.now().isoformat(timespec="seconds"), result, flush=True)
 except Exception as e:
     print(datetime.now().isoformat(timespec="seconds"), "tick failed:", e, flush=True)
